@@ -1,0 +1,52 @@
+---
+- name: Ensure docker group exists when requested
+  ansible.builtin.group:
+    name: docker
+    state: present
+  when: docker_users | default([]) | length > 0
+
+- name: Build admin supplementary group list
+  ansible.builtin.set_fact:
+    admin_supplementary_groups: "{{ ['sudo'] + (['docker'] if admin_user in (docker_users | default([])) else []) }}"
+
+- name: Create admin user
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    shell: /bin/bash
+    groups: "{{ admin_supplementary_groups | unique | join(',') }}"
+    append: true
+    create_home: true
+    state: present
+
+- name: Ensure admin .ssh directory exists
+  ansible.builtin.file:
+    path: "/home/{{ admin_user }}/.ssh"
+    state: directory
+    owner: "{{ admin_user }}"
+    group: "{{ admin_user }}"
+    mode: "0700"
+
+- name: Require at least one admin SSH key
+  ansible.builtin.assert:
+    that:
+      - admin_authorized_keys | reject('equalto', '') | list | length > 0
+    fail_msg: "No admin_authorized_keys are configured. Create the Mac key first or pass -e admin_authorized_keys='[...]'."
+
+- name: Install admin authorized keys
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    key: "{{ item }}"
+    state: present
+    exclusive: false
+  loop: "{{ admin_authorized_keys | reject('equalto', '') | list }}"
+  no_log: true
+
+- name: Configure passwordless sudo for admin user
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ admin_user }}"
+    content: "{{ admin_user }} ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+  when: admin_passwordless_sudo | bool

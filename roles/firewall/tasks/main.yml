@@ -1,0 +1,118 @@
+---
+- name: Ensure UFW is installed
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+  when: firewall_enabled | bool
+
+- name: Reset UFW when explicitly requested
+  community.general.ufw:
+    state: reset
+  when:
+    - firewall_enabled | bool
+    - firewall_reset | bool
+
+- name: Set UFW default incoming policy
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+  when: firewall_enabled | bool
+
+- name: Set UFW default outgoing policy
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+  when: firewall_enabled | bool
+
+- name: Allow SSH from anywhere when no source list is configured
+  community.general.ufw:
+    rule: allow
+    port: "{{ ssh_port }}"
+    proto: tcp
+    comment: "SSH"
+  when:
+    - firewall_enabled | bool
+    - firewall_ssh_sources | length == 0
+
+- name: Allow SSH from configured sources
+  community.general.ufw:
+    rule: allow
+    port: "{{ ssh_port }}"
+    proto: tcp
+    from_ip: "{{ item }}"
+    comment: "SSH from {{ item }}"
+  loop: "{{ firewall_ssh_sources }}"
+  when:
+    - firewall_enabled | bool
+    - firewall_ssh_sources | length > 0
+
+- name: Allow standard TCP ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: tcp
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ firewall_allowed_tcp_ports + firewall_extra_tcp_ports }}"
+  when: firewall_enabled | bool
+
+- name: Allow Coolify UI port for self-hosted Coolify only
+  community.general.ufw:
+    rule: allow
+    port: "8000"
+    proto: tcp
+    comment: "Coolify UI"
+  when:
+    - firewall_enabled | bool
+    - firewall_open_coolify_ui_port | bool
+
+- name: Allow Docker Swarm TCP ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: tcp
+    comment: "{{ item.comment }}"
+  loop:
+    - { port: "2377", comment: "Docker Swarm management" }
+    - { port: "7946", comment: "Docker Swarm discovery" }
+  when:
+    - firewall_enabled | bool
+    - firewall_docker_swarm_ports_enabled | bool
+
+- name: Allow Docker Swarm UDP ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: udp
+    comment: "{{ item.comment }}"
+  loop:
+    - { port: "7946", comment: "Docker Swarm discovery" }
+    - { port: "4789", comment: "Docker overlay network" }
+  when:
+    - firewall_enabled | bool
+    - firewall_docker_swarm_ports_enabled | bool
+
+- name: Allow extra UDP ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: udp
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ firewall_extra_udp_ports }}"
+  when: firewall_enabled | bool
+
+- name: Allow Tailscale direct WireGuard port
+  community.general.ufw:
+    rule: allow
+    port: "41641"
+    proto: udp
+    comment: "Tailscale direct connections"
+  when:
+    - firewall_enabled | bool
+    - tailscale_enabled | bool
+    - tailscale_open_wireguard_port | bool
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+  when: firewall_enabled | bool
+

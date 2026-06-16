@@ -1,0 +1,9 @@
+---
+- name: Install VPS health check script
+  ansible.builtin.template:
+    src: vps-health-check.j2
+    dest: /usr/local/sbin/vps-health-check
+    owner: root
+    group: root
+    mode: "0755"
+

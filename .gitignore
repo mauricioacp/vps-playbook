@@ -1,0 +1,49 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.idea/
+
+# Local inventories often contain real IPs, hostnames, and SSH paths.
+inventory/*.yml
+inventory/*.yaml
+inventory/*.ini
+!inventory/*.example.yml
+!inventory/*.example.yaml
+!inventory/*.example.ini
+
+# Ansible runtime/cache files.
+*.retry
+.ansible/
+.cache/
+*.log
+
+# Ansible Vault password files — never commit these.
+.vault_pass
+.vault_pass.txt
+.vault-password
+vault_pass.txt
+*.vault
+
+# Private key / certificate material. Public repos must never carry these.
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+!*.pub
+
+# Editor/OS backup and swap files that can leak local content.
+*.bak
+*.orig
+*.tmp
+*~
+*.swp
+*.swo
+

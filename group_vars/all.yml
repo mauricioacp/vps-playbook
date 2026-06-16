@@ -1,0 +1,84 @@
+---
+# Main non-root account used by you and Coolify Cloud.
+admin_user: deploy
+admin_passwordless_sudo: true
+
+# The default key path matches docs/mac-ssh-keychain.md. Override this list if
+# you want to authorize several human/Coolify keys.
+admin_authorized_keys:
+  - "{{ lookup('file', lookup('env', 'HOME') + '/.ssh/id_ed25519_hostinger.pub', errors='ignore') | trim }}"
+
+# Keep port 22 for Coolify Cloud compatibility.
+ssh_port: 22
+ssh_allow_users:
+  - "{{ admin_user }}"
+ssh_permit_root_login: "no"
+ssh_password_authentication: "no"
+ssh_kbd_interactive_authentication: "no"
+ssh_pubkey_authentication: "yes"
+ssh_max_auth_tries: 5
+ssh_max_sessions: 10
+ssh_client_alive_interval: 1200
+ssh_client_alive_count_max: 3
+
+timezone: UTC
+apt_upgrade: true
+apt_autoremove: true
+
+minimum_vcpus: 2
+minimum_memory_mb: 2048
+enforce_minimum_requirements: false
+
+base_packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - fail2ban
+  - git
+  - gnupg
+  - htop
+  - lsb-release
+  - logrotate
+  - net-tools
+  - python3
+  - python3-apt
+  - rsyslog
+  - software-properties-common
+  - unattended-upgrades
+  - ufw
+  - vim
+  - wget
+
+firewall_enabled: true
+firewall_reset: false
+firewall_ssh_sources: []
+firewall_allowed_tcp_ports:
+  - { port: "80", comment: "HTTP for Coolify apps" }
+  - { port: "443", comment: "HTTPS for Coolify apps" }
+firewall_extra_tcp_ports: []
+firewall_extra_udp_ports: []
+firewall_open_coolify_ui_port: false
+firewall_docker_swarm_ports_enabled: false
+
+fail2ban_bantime: 1h
+fail2ban_findtime: 10m
+fail2ban_maxretry: 5
+
+unattended_automatic_reboot: "false"
+unattended_automatic_reboot_time: "03:30"
+
+auditd_enabled: true
+
+coolify_cloud_target: true
+docker_prepare_repository: true
+docker_install_engine: false
+docker_users:
+  - "{{ admin_user }}"
+
+tailscale_enabled: false
+tailscale_authkey: "{{ lookup('env', 'TAILSCALE_AUTHKEY') | default('', true) }}"
+tailscale_hostname: "{{ inventory_hostname }}"
+tailscale_accept_routes: false
+tailscale_advertise_tags: []
+tailscale_open_wireguard_port: false
+

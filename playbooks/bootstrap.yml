@@ -1,0 +1,28 @@
+---
+- name: Bootstrap VPS access without disabling emergency login
+  hosts: vps
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: preflight
+    - role: base
+    - role: users
+    - role: docker_prepare
+      when: coolify_cloud_target | bool
+    - role: firewall
+    - role: unattended_upgrades
+    - role: fail2ban
+    - role: auditd
+      when: auditd_enabled | bool
+    - role: tailscale
+      when: tailscale_enabled | bool
+    - role: healthcheck
+
+  post_tasks:
+    - name: Show next step
+      ansible.builtin.debug:
+        msg:
+          - "Bootstrap complete."
+          - "Test SSH before hardening: ssh {{ admin_user }}@{{ ansible_host | default(inventory_hostname) }}"
+          - "Then run: ansible-playbook playbooks/harden.yml -u {{ admin_user }} --become"

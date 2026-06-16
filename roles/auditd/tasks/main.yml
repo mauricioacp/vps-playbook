@@ -1,0 +1,34 @@
+---
+- name: Ensure auditd is installed
+  ansible.builtin.apt:
+    name:
+      - auditd
+      - audispd-plugins
+    state: present
+
+- name: Install basic audit rules
+  ansible.builtin.copy:
+    dest: /etc/audit/rules.d/99-vps-hardening.rules
+    owner: root
+    group: root
+    mode: "0640"
+    content: |
+      -D
+      -b 8192
+      -f 1
+
+      -w /etc/passwd -p wa -k identity
+      -w /etc/shadow -p wa -k identity
+      -w /etc/group -p wa -k identity
+      -w /etc/gshadow -p wa -k identity
+      -w /etc/sudoers -p wa -k sudoers
+      -w /etc/sudoers.d/ -p wa -k sudoers
+      -w /etc/ssh/sshd_config -p wa -k sshd_config
+  notify: Restart auditd
+
+- name: Start and enable auditd
+  ansible.builtin.systemd:
+    name: auditd
+    state: started
+    enabled: true
+

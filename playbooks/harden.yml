@@ -1,0 +1,36 @@
+---
+- name: Harden SSH after non-root key login has been verified
+  hosts: vps
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Ensure at least one admin SSH public key is configured
+      ansible.builtin.assert:
+        that:
+          - admin_authorized_keys | reject('equalto', '') | list | length > 0
+        fail_msg: "No admin_authorized_keys are configured. Add your public key before disabling password/root login."
+
+  roles:
+    - role: preflight
+    - role: users
+    - role: firewall
+    - role: ssh_hardening
+    - role: fail2ban
+    - role: healthcheck
+
+  post_tasks:
+    - name: Flush SSH reload before connection check
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for SSH to remain reachable
+      ansible.builtin.wait_for_connection:
+        timeout: 30
+
+    - name: Show hardened access
+      ansible.builtin.debug:
+        msg:
+          - "SSH hardening complete."
+          - "Root login and password authentication are disabled."
+          - "Connect with: ssh {{ admin_user }}@{{ ansible_host | default(inventory_hostname) }}"
+

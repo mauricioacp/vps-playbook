@@ -1,0 +1,26 @@
+---
+- name: Verify supported operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution in ['Ubuntu', 'Debian']
+      - ansible_architecture in ['x86_64', 'aarch64']
+    fail_msg: "This playbook supports Ubuntu/Debian on x86_64/aarch64."
+
+- name: Warn when server is below the recommended Coolify baseline
+  ansible.builtin.debug:
+    msg:
+      - "Server is below the recommended Coolify baseline."
+      - "Detected: {{ ansible_processor_vcpus }} vCPU, {{ ansible_memtotal_mb }} MB RAM."
+      - "Recommended: {{ minimum_vcpus }} vCPU, {{ minimum_memory_mb }} MB RAM."
+  when:
+    - not enforce_minimum_requirements | bool
+    - ansible_processor_vcpus < minimum_vcpus or ansible_memtotal_mb < minimum_memory_mb
+
+- name: Enforce recommended Coolify baseline
+  ansible.builtin.assert:
+    that:
+      - ansible_processor_vcpus >= minimum_vcpus
+      - ansible_memtotal_mb >= minimum_memory_mb
+    fail_msg: "Server is below {{ minimum_vcpus }} vCPU / {{ minimum_memory_mb }} MB RAM."
+  when: enforce_minimum_requirements | bool
+

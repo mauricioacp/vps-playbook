@@ -1,0 +1,78 @@
+---
+- name: Check whether Docker is installed from snap
+  ansible.builtin.command: snap list docker
+  register: docker_snap_check
+  failed_when: false
+  changed_when: false
+
+- name: Remove Docker snap because Coolify expects Docker Engine packages
+  ansible.builtin.command: snap remove docker
+  when: docker_snap_check.rc == 0
+
+- name: Remove old distro Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker
+      - docker-engine
+      - docker.io
+      - containerd
+      - runc
+    state: absent
+
+- name: Ensure Docker apt keyring directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: docker_prepare_repository | bool
+
+- name: Download Docker apt signing key
+  ansible.builtin.get_url:
+    url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+    dest: /etc/apt/keyrings/docker.asc
+    owner: root
+    group: root
+    mode: "0644"
+  when: docker_prepare_repository | bool
+
+- name: Read Debian package architecture
+  ansible.builtin.command: dpkg --print-architecture
+  register: docker_deb_arch
+  changed_when: false
+  when: docker_prepare_repository | bool
+
+- name: Configure Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch={{ docker_deb_arch.stdout }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/{{ ansible_distribution | lower }} {{ ansible_distribution_release }} stable"
+    filename: docker
+    state: present
+    update_cache: true
+  when: docker_prepare_repository | bool
+
+- name: Ensure docker group exists
+  ansible.builtin.group:
+    name: docker
+    state: present
+  when: docker_users | default([]) | length > 0
+
+- name: Install Docker Engine when explicitly requested
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+  when: docker_install_engine | bool
+
+- name: Add configured users to docker group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ docker_users }}"
+  when: docker_users | default([]) | length > 0
+

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -u
+
+errors=0
+
+check() {
+  if "$@"; then
+    printf '[OK] %s\n' "$*"
+  else
+    printf '[FAIL] %s\n' "$*"
+    errors=$((errors + 1))
+  fi
+}
+
+echo "VPS health check"
+echo "================"
+
+check id "{{ admin_user }}"
+check test -f "/home/{{ admin_user }}/.ssh/authorized_keys"
+check grep -q "^{{ admin_user }} ALL=(ALL) NOPASSWD: ALL" "/etc/sudoers.d/{{ admin_user }}"
+
+if [ -f /etc/ssh/sshd_config ]; then
+  check grep -q "PermitRootLogin {{ ssh_permit_root_login }}" /etc/ssh/sshd_config
+  check grep -q "PasswordAuthentication {{ ssh_password_authentication }}" /etc/ssh/sshd_config
+  check /usr/sbin/sshd -t
+fi
+
+if command -v ufw >/dev/null 2>&1; then
+  ufw status | grep -q "Status: active"
+  if [ "$?" -eq 0 ]; then
+    printf '[OK] ufw is active\n'
+  else
+    printf '[FAIL] ufw is active\n'
+    errors=$((errors + 1))
+  fi
+  ufw status | sed -n '1,12p'
+fi
+
+check systemctl is-active --quiet fail2ban
+check systemctl is-enabled --quiet fail2ban
+
+if command -v apt-config >/dev/null 2>&1; then
+  apt-config dump | grep -q 'APT::Periodic::Unattended-Upgrade "1"'
+  if [ "$?" -eq 0 ]; then
+    printf '[OK] unattended upgrades enabled\n'
+  else
+    printf '[FAIL] unattended upgrades enabled\n'
+    errors=$((errors + 1))
+  fi
+fi
+
+{% if auditd_enabled | bool %}
+check systemctl is-active --quiet auditd
+{% endif %}
+
+if command -v tailscale >/dev/null 2>&1; then
+  tailscale status >/dev/null 2>&1
+  if [ "$?" -eq 0 ]; then
+    printf '[OK] tailscale is authenticated\n'
+  else
+    printf '[WARN] tailscale is installed but not authenticated\n'
+  fi
+fi
+
+echo
+if [ "$errors" -eq 0 ]; then
+  echo "All required checks passed."
+else
+  echo "$errors required checks failed."
+fi
+
+exit "$errors"
